@@ -2,33 +2,43 @@
 #include <string.h>
 #include "user.h"
 
+// Definisi Struct Akun (pastikan sama dengan yang digunakan di header/program utama)
 typedef struct {
     char user[50];
     char pass[10];
     char role[20];
 } Akun;
 
-
-static int isUsernameExist(char *username){
+/* ==========================================================
+ * FUNGSI INTERNAL (STATIC)
+ * Fungsi pembantu khusus di dalam modul user.c agar tidak 
+ * bentrok dengan file modul lain (sesuai aturan file.h)
+ * ========================================================== */
+static int isUsernameExist(char *username) {
     Akun a;
     FILE *f = fopen("data_user.txt", "r");
-    if (f == NULL) return 0;
+    if (f == NULL) return 0; // File belum ada, berarti belum ada user
 
-    while (fscanf(f, "%s %s %s", a.user, a.pass, a.role) == 3){
-        if (strcmp(a.user, username) == 0){
+    while (fscanf(f, "%s %s %s", a.user, a.pass, a.role) == 3) {
+        if (strcmp(a.user, username) == 0) {
             fclose(f);
-            return 1;
+            return 1; // Username ditemukan
         }
     }
     fclose(f);
-    return 0;
+    return 0; // Username belum ada
 }
 
+/* ==========================================================
+ * IMPLEMENTASI FUNGSI SESUAI MODUL USER
+ * ========================================================== */
+
+// 1. Fungsi Registrasi Anggota Baru
 void registrasi() {
     Akun a;
     FILE *f = fopen("data_user.txt", "a");
-    if (f == NULL){
-        printf("ERROR: Gagal membuka file\n");
+    if (f == NULL) {
+        printf("ERROR: Gagal membuka file data_user.txt!\n");
         return;
     }
 
@@ -36,6 +46,7 @@ void registrasi() {
     printf("Masukkan Username : ");
     scanf("%s", a.user);
 
+    // Cek ketersediaan username
     if (isUsernameExist(a.user)) {
         printf("Error: Username sudah digunakan! Silakan gunakan username lain.\n");
         fclose(f);
@@ -45,16 +56,17 @@ void registrasi() {
     printf("Masukkan Password : ");
     scanf("%s", a.pass);
 
+    // Set role default sebagai member
     strcpy(a.role, "member");
 
+    // Simpan data ke file
     fprintf(f, "%s %s %s\n", a.user, a.pass, a.role);
     fclose(f);
 
     printf("Berhasil! Akun member anda sudah dibuat.\n");
-
-
 }
 
+// 2. Fungsi Login Pengguna (Admin / Member)
 int login(char *currentRole, char *currentUsername) {
     char u[30], p[30];
     Akun a;
@@ -65,28 +77,30 @@ int login(char *currentRole, char *currentUsername) {
     printf("Password: ");
     scanf("%s", p);
 
-// Akun bawaan admin pertama kali
-if (strcmp(u, "admin") == 0 && strcmp(p, "admin123") == 0){
-    strcpy(currentRole, "admin");
-    strcpy(currentUsername, "admin");
-    return 1;
-}
-// Cek di file teks
-FILE *f = fopen("data_user.txt", "r");
-if (f == NULL) return 0;
+    // Akun bawaan admin pertama kali
+    if (strcmp(u, "admin") == 0 && strcmp(p, "admin123") == 0) {
+        strcpy(currentRole, "admin");
+        strcpy(currentUsername, "admin");
+        return 1;
+    }
+    
+    // Cek pencocokan data di file teks
+    FILE *f = fopen("data_user.txt", "r");
+    if (f == NULL) return 0;
 
-while (fscanf(f, "%s %s %s", a.user, a.pass, a.role) == 3){
-   if (strcmp(a.user, u) == 0 && strcmp(a.pass, p) == 0) {
-    strcpy(currentRole, a.role);
-    strcpy(currentUsername, a.user);
+    while (fscanf(f, "%s %s %s", a.user, a.pass, a.role) == 3) {
+       if (strcmp(a.user, u) == 0 && strcmp(a.pass, p) == 0) {
+            strcpy(currentRole, a.role);
+            strcpy(currentUsername, a.user);
+            fclose(f);
+            return 1;
+       }
+    }
     fclose(f);
-    return 1;
-   }
-}
-fclose(f);
-return 0;
+    return 0; // Gagal login
 }
 
+// 3. Fungsi Kelola/Lihat Daftar Anggota (Khusus Admin)
 void kelolaDataAnggota() {
     FILE *f = fopen("data_user.txt", "r");
     if (f == NULL) {
@@ -106,8 +120,8 @@ void kelolaDataAnggota() {
     fclose(f);
 }
 
-// Menu khusus Admin
-void menuAdmin(char *username){
+// 4. Menu Khusus Admin
+void menuAdmin(char *username) {
     int pilih;
     do {
         printf("\n=== MENU ADMIN (%s) ===\n", username);
@@ -116,27 +130,20 @@ void menuAdmin(char *username){
         printf("Pilih : ");
         scanf("%d", &pilih);
 
-        switch (pilih)
-        {
-        case 1:
-            kelolaDataAnggota();
-            break;
-        case 2:
-             printf("\nLogout Berhasil\n");
-        break;
-    
-        
-        default:
-        printf("\nPilihan tidak valid.\n");
-          
+        switch (pilih) {
+            case 1:
+                kelolaDataAnggota();
+                break;
+            case 2:
+                printf("\nLogout Berhasil\n");
+                break;
+            default:
+                printf("\nPilihan tidak valid.\n");
         }
-
-
     } while (pilih != 2);
 }
 
-
-// Menu khusus Member
+// 5. Menu Khusus Member
 void menuMember(char *username) {
     int pilih;
     do {
@@ -152,49 +159,11 @@ void menuMember(char *username) {
                 printf("Username: %s\n", username);
                 printf("Role    : Member\n");
                 break;
-                case 2:
+            case 2:
                 printf("\nLogout berhasil.\n");
                 break;
             default:
                 printf("\nPilihan tidak valid.\n");
         }
     } while (pilih != 2);
-}
-int main() {
-    int pilih;
-    char role[20];
-    char username[30];
-    
-    do {
-        printf("\n=========================\n");
-        printf("\n   SISTEM PERPUSTAKAAN   \n");
-        printf("\n=========================\n");
-        printf("\n1. Login\n");
-        printf("2. Register\n");
-        printf("3. Keluar\n");
-        printf("Pilih: ");
-        scanf("%d", &pilih);
-
-        if(pilih == 1){
-            if (login(role, username)) {
-                printf("\n LOGIN SUKSES! Status anda: %s\n", role);
-                // Di sini nanti bisa nymbung ke menu admin atau member
-                if(strcmp(role, "admin") == 0){
-                    menuAdmin(username);
-                } else {
-                    menuMember(username);
-                }
-            } else {
-                printf("\nGAGAL! Username atau Password Salah.\n");
-            }
-        } else if (pilih == 2){
-            registrasi();
-        } else if (pilih == 3){
-            printf("\nTerimakasih telah menggunakan program ini.\n");
-
-        } else {
-            printf("\nPilihan tidak valid.\n");
-        }
-    } while (pilih != 3);
-    return 0;
 }
