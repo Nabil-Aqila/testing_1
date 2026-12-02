@@ -1,4 +1,3 @@
-/* ANGGOTA 1 - akun, login, hak akses (disesuaikan dari tubespradaspro.c) */
 #include <stdio.h>
 #include <string.h>
 #include "user.h"
@@ -11,7 +10,8 @@ static int username_ada(const char *username) {
     FILE *f = fopen(FILE_USER, "r");
     if (!f) return 0;
     while (fscanf(f, "%31s %31s %15s", u, p, r) == 3) {
-        if (strcmp(u, username) == 0) { fclose(f); return 1; }
+        if (strcmp(u, username) == 0) { 
+            fclose(f); return 1; }
     }
     fclose(f);
     return 0;
@@ -24,7 +24,8 @@ static int valid(const char *s, size_t min, size_t max) {
 
 void user_init(void) {
     FILE *f = fopen(FILE_USER, "r");
-    if (f) { fclose(f); return; }
+    if (f) { 
+        fclose(f); return; }
     f = fopen(FILE_USER, "w");              /* file belum ada: buat akun admin bawaan */
     if (!f) { printf("ERROR: Gagal membuat file pengguna.\n"); return; }
     fprintf(f, "admin admin123 admin\n");
@@ -35,10 +36,13 @@ int user_register(void) {
     char username[32], password[32];
     printf("\n== REGISTRASI AKUN MEMBER BARU ==\n");
     read_str("Username (3-20 karakter, tanpa spasi): ", username, sizeof username);
-    if (!valid(username, 3, 20)) { printf("Username tidak valid.\n"); return 0; }
-    if (username_ada(username))  { printf("Username sudah digunakan.\n"); return 0; }
+    if (!valid(username, 3, 20)) { 
+        printf("Username tidak valid.\n"); return 0; }
+    if (username_ada(username))  { 
+        printf("Username sudah digunakan.\n"); return 0; }
     read_str("Password (4-20 karakter, tanpa spasi): ", password, sizeof password);
-    if (!valid(password, 4, 20)) { printf("Password tidak valid.\n"); return 0; }
+    if (!valid(password, 4, 20)) { 
+        printf("Password tidak valid.\n"); return 0; }
 
     FILE *f = fopen(FILE_USER, "a");
     if (!f) { printf("ERROR: Gagal membuka file.\n"); return 0; }
