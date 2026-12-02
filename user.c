@@ -1,169 +1,96 @@
+/* ANGGOTA 1 - akun, login, hak akses (disesuaikan dari tubespradaspro.c) */
 #include <stdio.h>
 #include <string.h>
 #include "user.h"
+#include "input.h"
 
-// Definisi Struct Akun (pastikan sama dengan yang digunakan di header/program utama)
-typedef struct {
-    char user[50];
-    char pass[10];
-    char role[20];
-} Akun;
+#define FILE_USER "data_user.txt"      /* format per baris: username password role */
 
-/* ==========================================================
- * FUNGSI INTERNAL (STATIC)
- * Fungsi pembantu khusus di dalam modul user.c agar tidak 
- * bentrok dengan file modul lain (sesuai aturan file.h)
- * ========================================================== */
-static int isUsernameExist(char *username) {
-    Akun a;
-    FILE *f = fopen("data_user.txt", "r");
-    if (f == NULL) return 0; // File belum ada, berarti belum ada user
-
-    while (fscanf(f, "%s %s %s", a.user, a.pass, a.role) == 3) {
-        if (strcmp(a.user, username) == 0) {
-            fclose(f);
-            return 1; // Username ditemukan
-        }
+static int username_ada(const char *username) {
+    char u[32], p[32], r[16];
+    FILE *f = fopen(FILE_USER, "r");
+    if (!f) return 0;
+    while (fscanf(f, "%31s %31s %15s", u, p, r) == 3) {
+        if (strcmp(u, username) == 0) { fclose(f); return 1; }
     }
     fclose(f);
-    return 0; // Username belum ada
+    return 0;
 }
 
-/* ==========================================================
- * IMPLEMENTASI FUNGSI SESUAI MODUL USER
- * ========================================================== */
+static int valid(const char *s, size_t min, size_t max) {
+    size_t len = strlen(s);
+    return len >= min && len <= max && !strchr(s, ' ') && !strchr(s, '\t');
+}
 
-// 1. Fungsi Registrasi Anggota Baru
-void registrasi() {
-    Akun a;
-    FILE *f = fopen("data_user.txt", "a");
-    if (f == NULL) {
-        printf("ERROR: Gagal membuka file data_user.txt!\n");
-        return;
-    }
+void user_init(void) {
+    FILE *f = fopen(FILE_USER, "r");
+    if (f) { fclose(f); return; }
+    f = fopen(FILE_USER, "w");              /* file belum ada: buat akun admin bawaan */
+    if (!f) { printf("ERROR: Gagal membuat file pengguna.\n"); return; }
+    fprintf(f, "admin admin123 admin\n");
+    fclose(f);
+}
 
+int user_register(void) {
+    char username[32], password[32];
     printf("\n== REGISTRASI AKUN MEMBER BARU ==\n");
-    printf("Masukkan Username : ");
-    scanf("%s", a.user);
+    read_str("Username (3-20 karakter, tanpa spasi): ", username, sizeof username);
+    if (!valid(username, 3, 20)) { printf("Username tidak valid.\n"); return 0; }
+    if (username_ada(username))  { printf("Username sudah digunakan.\n"); return 0; }
+    read_str("Password (4-20 karakter, tanpa spasi): ", password, sizeof password);
+    if (!valid(password, 4, 20)) { printf("Password tidak valid.\n"); return 0; }
 
-    // Cek ketersediaan username
-    if (isUsernameExist(a.user)) {
-        printf("Error: Username sudah digunakan! Silakan gunakan username lain.\n");
-        fclose(f);
-        return;
-    }
-
-    printf("Masukkan Password : ");
-    scanf("%s", a.pass);
-
-    // Set role default sebagai member
-    strcpy(a.role, "member");
-
-    // Simpan data ke file
-    fprintf(f, "%s %s %s\n", a.user, a.pass, a.role);
+    FILE *f = fopen(FILE_USER, "a");
+    if (!f) { printf("ERROR: Gagal membuka file.\n"); return 0; }
+    fprintf(f, "%s %s member\n", username, password);
     fclose(f);
-
-    printf("Berhasil! Akun member anda sudah dibuat.\n");
+    return 1;
 }
 
-// 2. Fungsi Login Pengguna (Admin / Member)
-int login(char *currentRole, char *currentUsername) {
-    char u[30], p[30];
-    Akun a;
-
+int user_login(User *out) {
+    char username[32], password[32], u[32], p[32], r[16];
+    int no = 0;
     printf("\n=== LOGIN ===\n");
-    printf("Username: ");
-    scanf("%s", u);
-    printf("Password: ");
-    scanf("%s", p);
+    read_str("Username: ", username, sizeof username);
+    read_str("Password: ", password, sizeof password);
 
-    // Akun bawaan admin pertama kali
-    if (strcmp(u, "admin") == 0 && strcmp(p, "admin123") == 0) {
-        strcpy(currentRole, "admin");
-        strcpy(currentUsername, "admin");
-        return 1;
-    }
-    
-    // Cek pencocokan data di file teks
-    FILE *f = fopen("data_user.txt", "r");
-    if (f == NULL) return 0;
-
-    while (fscanf(f, "%s %s %s", a.user, a.pass, a.role) == 3) {
-       if (strcmp(a.user, u) == 0 && strcmp(a.pass, p) == 0) {
-            strcpy(currentRole, a.role);
-            strcpy(currentUsername, a.user);
+    FILE *f = fopen(FILE_USER, "r");
+    if (!f) return 0;
+    while (fscanf(f, "%31s %31s %15s", u, p, r) == 3) {
+        no++;
+        if (strcmp(u, username) == 0 && strcmp(p, password) == 0) {
+            memset(out, 0, sizeof *out);
+            out->id = no;
+            snprintf(out->username, sizeof out->username, "%s", u);
+            snprintf(out->password, sizeof out->password, "%s", p);
+            snprintf(out->nama, sizeof out->nama, "%s", u);
+            out->role = (strcmp(r, "admin") == 0) ? ROLE_ADMIN : ROLE_MEMBER;
             fclose(f);
             return 1;
-       }
+        }
     }
     fclose(f);
-    return 0; // Gagal login
+    return 0;
 }
 
-// 3. Fungsi Kelola/Lihat Daftar Anggota (Khusus Admin)
-void kelolaDataAnggota() {
-    FILE *f = fopen("data_user.txt", "r");
-    if (f == NULL) {
-        printf("\nBelum ada data pengguna terdaftar.\n");
-        return;
-    }
-
-    int count = 1;
-    Akun a;
+void user_manage_menu(void) {
+    char u[32], p[32], r[16];
+    int no = 0;
+    FILE *f = fopen(FILE_USER, "r");
+    if (!f) { printf("\nBelum ada data pengguna terdaftar.\n"); return; }
     printf("\n--- DAFTAR SELURUH PENGGUNA PERPUSTAKAAN ---\n");
-    printf("| No. |     Username     | Role       |\n");
-    printf("----------------------------------------\n");
-    while (fscanf(f, "%s %s %s", a.user, a.pass, a.role) == 3) {
-        printf("%-4d  | %-16s | %-10s\n", count++, a.user, a.role);
-    }
-    printf("----------------------------------------\n");
+    printf("| No. | Username         | Role       |\n");
+    while (fscanf(f, "%31s %31s %15s", u, p, r) == 3)
+        printf("| %-3d | %-16s | %-10s |\n", ++no, u, r);
     fclose(f);
 }
 
-// 4. Menu Khusus Admin
-void menuAdmin(char *username) {
-    int pilih;
-    do {
-        printf("\n=== MENU ADMIN (%s) ===\n", username);
-        printf("1. Lihat Daftar Anggota\n");
-        printf("2. Log Out\n");
-        printf("Pilih : ");
-        scanf("%d", &pilih);
-
-        switch (pilih) {
-            case 1:
-                kelolaDataAnggota();
-                break;
-            case 2:
-                printf("\nLogout Berhasil\n");
-                break;
-            default:
-                printf("\nPilihan tidak valid.\n");
-        }
-    } while (pilih != 2);
-}
-
-// 5. Menu Khusus Member
-void menuMember(char *username) {
-    int pilih;
-    do {
-        printf("\n=== MENU MEMBER (%s) ===\n", username);
-        printf("1. Lihat Profil / Info Akun\n");
-        printf("2. Logout\n");
-        printf("Pilih: ");
-        scanf("%d", &pilih);
-
-        switch (pilih) {
-            case 1:
-                printf("\n--- PROFIL SAYA ---\n");
-                printf("Username: %s\n", username);
-                printf("Role    : Member\n");
-                break;
-            case 2:
-                printf("\nLogout berhasil.\n");
-                break;
-            default:
-                printf("\nPilihan tidak valid.\n");
-        }
-    } while (pilih != 2);
+int user_count(void) {
+    char u[32], p[32], r[16];
+    int n = 0;
+    FILE *f = fopen(FILE_USER, "r");
+    if (!f) return 0;
+    while (fscanf(f, "%31s %31s %15s", u, p, r) == 3) n++;
+    fclose(f);
+    return n;
 }
